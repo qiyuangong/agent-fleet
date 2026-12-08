@@ -108,7 +108,7 @@ jobs:
           FORCE_BUILD: ${{ inputs.force }}
         run: |
           set -euo pipefail
-          if [[ ! "$BUILD_CONCURRENCY" =~ ^[1-9][0-9]*$ ]] || (( BUILD_CONCURRENCY > 16 )); then
+          if [[ ! "$BUILD_CONCURRENCY" =~ ^[1-9][0-9]?$ ]] || (( BUILD_CONCURRENCY > 16 )); then
             echo "::error::concurrency must be an integer between 1 and 16" >&2
             exit 1
           fi

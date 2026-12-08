@@ -126,16 +126,18 @@ class TerminalBenchImageWorkflowTest(unittest.TestCase):
             )
 
             docker_log.unlink()
-            bad = subprocess.run(
-                ["bash", "-c", script],
-                cwd=root,
-                env={**base_env, "BUILD_CONCURRENCY": "17"},
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            self.assertNotEqual(bad.returncode, 0)
-            self.assertFalse(docker_log.exists())
+            for concurrency in ("0", "17", "18446744073709551617"):
+                with self.subTest(concurrency=concurrency):
+                    bad = subprocess.run(
+                        ["bash", "-c", script],
+                        cwd=root,
+                        env={**base_env, "BUILD_CONCURRENCY": concurrency},
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertNotEqual(bad.returncode, 0)
+                    self.assertFalse(docker_log.exists())
 
 
 if __name__ == "__main__":

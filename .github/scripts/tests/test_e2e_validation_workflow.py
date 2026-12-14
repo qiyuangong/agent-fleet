@@ -16,7 +16,6 @@ WORKFLOW = ROOT / ".github" / "workflows" / "harbor-e2e-validation.yml"
 class E2eValidationWorkflowTest(unittest.TestCase):
     def test_runfield_nightly_is_container_cache_only_with_docker_rollback(self):
         run = workflow_step(WORKFLOW, "Run Harbor benchmark")
-        materialize = workflow_step(WORKFLOW, "Materialize Terminal-Bench for Runfield")
         workflow = WORKFLOW.read_text(encoding="utf-8")
 
         self.assertIn('"container"', workflow.split("runs-on:", 1)[1].splitlines()[0])
@@ -31,8 +30,30 @@ class E2eValidationWorkflowTest(unittest.TestCase):
         self.assertIn("secrets.RUNFIELD_PASSWORD", run["env"]["RUNFIELD_PASSWORD"])
         prereq = workflow_step(WORKFLOW, "Validate prerequisites")["run"]
         self.assertNotIn("skopeo", prereq)
-        self.assertIn("harbor\" download", materialize["run"])
-        self.assertIn("terminal-bench/terminal-bench-2-1", materialize["run"])
+
+    def test_download_retry_never_publishes_partial_dataset(self):
+        script = step_script(WORKFLOW, "Materialize Terminal-Bench for Runfield")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            python = root / "bin/python"
+            python.write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\n"
+                'mkdir "$2"\n'
+                'if [[ ! -f first ]]; then echo "$2" >first; exit 1; fi\n'
+                'touch "$2/finished"\n'
+            )
+            python.chmod(0o755)
+            output = root / "output"
+            subprocess.run(
+                ["bash", "-c", "sleep() { :; }\n" + script],
+                check=True, cwd=root, capture_output=True,
+                env={**os.environ, "GITHUB_OUTPUT": str(output),
+                     "RUNNER_TEMP": tmp, "HARBOR_RUNNER_HOST_DIR": tmp},
+            )
+            path = Path(output.read_text().strip().removeprefix("path="))
+            self.assertNotEqual(str(path), (root / "first").read_text().strip())
+            self.assertTrue((path / "finished").is_file())
 
     def test_host_capacity_selects_runfield_workers_and_routes_docker_helper(self):
         script = step_script(WORKFLOW, "Check host capacity")

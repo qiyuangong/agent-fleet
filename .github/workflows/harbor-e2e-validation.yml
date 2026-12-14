@@ -219,16 +219,19 @@ jobs:
         if: ${{ steps.params.outputs.backend == 'runfield' }}
         run: |
           set -euo pipefail
-          export_root="$(mktemp -d "${RUNNER_TEMP}/terminalbench21.XXXXXX")"
-          "$HARBOR_RUNNER_HOST_DIR/bin/harbor" download \
-            terminal-bench/terminal-bench-2-1 \
-            --output-dir "$export_root" \
-            --export
-          dataset="$export_root/terminal-bench-2-1"
-          if [[ ! -d "$dataset" ]]; then
-            echo "::error::Harbor did not export Terminal-Bench to $dataset" >&2
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            export_root="$(mktemp -d "${RUNNER_TEMP}/terminalbench21.XXXXXX")"
+            dataset="$export_root/terminal-bench-2-1"
+            if "$HARBOR_RUNNER_HOST_DIR/bin/python" .github/scripts/runfield_download_tb21.py "$dataset"; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo "::error::Terminal-Bench download failed after $attempt attempts" >&2
+              exit 1
+            fi
+            echo "::warning::Retrying Terminal-Bench download with a fresh client"
+            sleep "$((attempt * 5))"
+          done
           printf 'path=%s\n' "$dataset" >> "$GITHUB_OUTPUT"
 
       - name: Validate task selection

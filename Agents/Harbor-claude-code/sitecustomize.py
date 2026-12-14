@@ -242,7 +242,9 @@ def _runfield_hook_bootstrap() -> str:
         f"uv={shlex.quote(str(uv))}; "
         f'venv_dir="{_RUNFIELD_HOOK_VENV}"; '
         'if [ -x "$uv" ] && ! "$py_bin" -m pip --version >/dev/null 2>&1; then '
-        '"$uv" venv --no-project --no-python-downloads --python "$py_bin" "$venv_dir"; '
+        # uv may interpret python3.12 as a version request instead of a PATH entry.
+        'interpreter="$("$py_bin" -c \'import sys; print(sys.executable)\')"; '
+        '"$uv" venv --no-project --no-python-downloads --python "$interpreter" "$venv_dir"; '
         '"$uv" pip install --python "$venv_dir/bin/python" opik uuid6 socksio; '
         '"$venv_dir/bin/python" -c "import opik, uuid6, socksio"; '
         "exit 0; fi; "

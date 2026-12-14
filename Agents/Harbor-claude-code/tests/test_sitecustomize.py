@@ -131,10 +131,17 @@ class ClaudeCommandPatchTest(unittest.TestCase):
         module = load_module()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            python = root / "python3.12"
+            python.write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\n"
+                '[[ "$1" == -c ]] || exit 1\n'
+                'echo "$0"\n'
+            )
+            python.chmod(0o755)
             uv = root / "uv"
             uv.write_text(
                 "#!/usr/bin/env bash\nset -euo pipefail\n"
-                'if [[ "$1" == venv ]]; then mkdir -p "${!#}/bin"; exit 0; fi\n'
+                'if [[ "$1" == venv ]]; then [[ "$5" == "$HOME/python3.12" ]]; mkdir -p "${!#}/bin"; exit 0; fi\n'
                 '[[ "$1" == pip && "$2" == install && "$3" == --python ]]\n'
                 'printf "#!/usr/bin/env bash\\nset -euo pipefail\\n" > "$4"\n'
                 """echo 'if [[ "$1" == -c || "$1" == - ]]; then exit 0; fi' >> "$4"\n"""
@@ -144,10 +151,11 @@ class ClaudeCommandPatchTest(unittest.TestCase):
             uv.chmod(0o755)
             with mock.patch.dict(os.environ, {
                 "HOME": tmp, "HARBOR_BACKEND_PREINSTALLED_AGENTS": "1",
+                "PATH": tmp + os.pathsep + os.environ["PATH"],
                 "HARBOR_VERIFIER_UV_BIN_DIR_MOUNT_PATH": tmp,
             }):
                 subprocess.run(
-                    ["bash", "-c", "set -euo pipefail; py_bin=false; "
+                    ["bash", "-c", "set -euo pipefail; py_bin=python3.12; "
                      + module._runfield_hook_bootstrap() + "exit 1"],
                     check=True,
                 )
